@@ -88,6 +88,40 @@ def lookup_fact(
 
 
 if __name__ == "__main__":
-    test_query = "onboarding training"
-    print(f"Query: {test_query}")
-    print(lookup_fact(test_query))
+    # 1. Only approved documents are selected
+    approved = get_approved_documents(SAMPLE_DOCUMENTS)
+    assert len(approved) > 0, "Expected at least one approved document."
+    assert all(doc.get("approved") is True for doc in approved), "Unapproved doc leaked!"
+
+    # 2. Supported query returns a fact from an approved source
+    supported = lookup_fact("onboarding training")
+    assert len(supported) > 0, "Expected a match from approved doc-001."
+    assert supported[0]["source_document"] == "CWS Staff Onboarding Policy"
+
+    # 3. Unapproved document (doc-003) is never returned
+    blocked = lookup_fact("work remotely 4 days")
+    assert blocked == [], "Unapproved document content should never be returned."
+
+    # 4. Mixed custom sources still block unapproved docs even on exact keyword matches
+    mixed_docs = [
+        {
+            "id": "approved-1",
+            "title": "Approved Policy",
+            "approved": True,
+            "date": "2026-01-01",
+            "url": "https://example.org/approved",
+            "facts": ["Office opens at 9 AM."],
+        },
+        {
+            "id": "unapproved-1",
+            "title": "Unapproved Draft",
+            "approved": False,
+            "date": "2026-01-02",
+            "url": "https://example.org/draft",
+            "facts": ["Secret bonus policy is doubled."],
+        },
+    ]
+    assert lookup_fact("office opens", documents=mixed_docs)[0]["source_document"] == "Approved Policy"
+    assert lookup_fact("secret bonus policy", documents=mixed_docs) == []
+
+    print("All approved-source checks passed.")
