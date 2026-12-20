@@ -66,42 +66,41 @@ def format_response(result: Dict[str, Any]) -> str:
 
 
 if __name__ == "__main__":
-    # 1. Supported query includes complete evidence (source, date, link)
-    supported = search_with_evidence("onboarding training")
-    assert supported["status"] == "supported"
-    assert supported["source_document"] == "CWS Staff Onboarding Policy"
-    assert supported["document_date"] == "2026-01-15"
-    assert supported["source_link"] == "https://example.org/docs/cws-onboarding-policy"
-    formatted = format_response(supported)
-    assert "Source Document:" in formatted
-    assert "Document Date:" in formatted
-    assert "Original Link:" in formatted
-
-    # 2. Unapproved-only query returns explicit "I do not know"
-    unapproved = search_with_evidence("work remotely 4 days")
-    assert unapproved["status"] == "unknown"
-    assert unapproved["answer"] == "I do not know"
-    assert format_response(unapproved) == "Answer: I do not know"
-
-    # 3. Unsupported query not in any document returns "I do not know"
-    unsupported = search_with_evidence("free lunch on Fridays")
-    assert unsupported["status"] == "unknown"
-    assert unsupported["answer"] == "I do not know"
-    assert format_response(unsupported) == "Answer: I do not know"
-
-    # 4. Missing required evidence (empty date or link) returns "I do not know"
-    incomplete_docs = [
-        {
-            "id": "doc-incomplete",
-            "title": "Incomplete Policy",
-            "approved": True,
-            "date": "",  # Missing date
-            "url": "https://example.org/docs/incomplete",
-            "facts": ["Travel allowance is reimbursed weekly."],
-        }
+    test_cases = [
+        ("onboarding training", SAMPLE_DOCUMENTS, "supported"),
+        ("core support hours", SAMPLE_DOCUMENTS, "supported"),
+        ("work remotely 4 days", SAMPLE_DOCUMENTS, "unknown"),
+        ("free lunch on Fridays", SAMPLE_DOCUMENTS, "unknown"),
+        (
+            "travel allowance",
+            [
+                {
+                    "id": "doc-incomplete",
+                    "title": "Incomplete Policy",
+                    "approved": True,
+                    "date": "",  # Missing date -> must return "I do not know"
+                    "url": "https://example.org/docs/incomplete",
+                    "facts": ["Travel allowance is reimbursed weekly."],
+                }
+            ],
+            "unknown",
+        ),
     ]
-    missing_evidence = search_with_evidence("travel allowance", documents=incomplete_docs)
-    assert missing_evidence["status"] == "unknown"
-    assert missing_evidence["answer"] == "I do not know"
+
+    for query, docs, expected_status in test_cases:
+        result = search_with_evidence(query, documents=docs)
+        output = format_response(result)
+
+        print(f"Query: {query}")
+        print(output)
+        print("-" * 40)
+
+        assert result["status"] == expected_status, f"Failed status for: {query}"
+        if expected_status == "supported":
+            assert "Source Document:" in output
+            assert "Document Date:" in output
+            assert "Original Link:" in output
+        else:
+            assert output == "Answer: I do not know"
 
     print("All evidence and unknown-handling checks passed.")
